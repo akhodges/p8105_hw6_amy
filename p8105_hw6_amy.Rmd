@@ -1,0 +1,179 @@
+---
+title: "Data Science: Homework 6"
+author: "Amy Hodges"
+date: "~ November 30th, 2026"
+output: github_document
+---
+
+```{r setup, warning = FALSE, include = FALSE}
+
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+library(p8105.datasets)
+
+set.seed(1)
+
+```
+
+### Problem 1
+#### Data Cleaning
+```{r}
+
+# Importing data
+homicide_data <- read.csv("data/homicide_data.csv")
+
+# Cleaning data
+homicide_clean <- homicide_data %>%
+  mutate(
+    uid = as.factor(uid),
+    city_state = paste(city, state, sep = ", "),
+    city = as.factor(city),
+    state = as.factor(state),
+    resolved = disposition == "Closed by arrest",
+    victim_age = as.numeric(victim_age),
+    victim_sex = as.factor(victim_sex),
+    victim_race = as.factor(victim_race),
+    victim_last = str_to_title(victim_last),
+    victim_first = str_to_title(victim_first),
+    reported_date = as.character(reported_date),
+    reported_date = lubridate::ymd(reported_date),
+    reported_year = lubridate::year(reported_date),
+    reported_month = lubridate::month(reported_date),
+    reported_day = lubridate::day(reported_date),
+    reported_day = as.numeric(reported_day),
+    disposition = as.factor(disposition)
+  ) %>%
+  filter(
+    !city_state %in% c(
+      "Dallas, TX",
+      "Phoenix, AZ",
+      "Kansas City, MO",
+      "Tulsa, AL"
+    ),
+    victim_race %in% c("White", "Black")
+  )
+
+# Checking data
+glimpse(homicide_clean)
+
+```
+This dataset provides information on homicides in 50 U.S. cities, including a total of `r nrow(homicide_clean)` observations across `r ncol(homicide_clean)` variables. Each observation in this dataset represents a single homicide, including information about both the homicide (location, date reported, and investigation status) and victim (name, age, sex, and race).
+
+#### Baltimore: Solving Male vs. Female Homicides
+```{r}
+
+# Filtering for Baltimore
+baltimore_data <- homicide_clean %>%
+  filter(city_state == "Baltimore, MD")
+
+# Fitting logistic regression
+baltimore_model <- glm(
+  resolved ~ victim_age + victim_sex + victim_race,
+  data = baltimore_data,
+  family = binomial()
+)
+
+# Getting ORs and CIs
+baltimore_results <- broom::tidy(
+  baltimore_model,
+  conf.int = TRUE,
+  exponentiate = TRUE
+)
+
+# Filter only male female comparison
+baltimore_sex_results <- baltimore_results %>%
+  filter(term == "victim_sexMale") %>%
+  select(term, estimate, conf.low, conf.high, p.value)
+
+baltimore_sex_results
+```
+According to the regression above, homicides of male victims in Baltimore had 0.43 times the odds of being solved compared to homicides of female victims, when holding victim age and race constant. The 95% confidence interval (0.32–0.56) does not include 1, and the p-value is extremely small, suggesting a statistically significant association. In other words, homicides with male victims had approximately 57% lower odds of being solved than those with female victims in Baltimore.
+
+#### All Cities: Solving Male vs. Female Homicides
+```{r}
+
+# Creating nested dataset
+city_models <- homicide_clean %>%
+  group_by(city_state) %>%
+  nest()
+
+# Fitting logistic regression for each city
+city_models <- city_models %>%
+  mutate(
+    model = map(data, ~ glm(
+      resolved ~ victim_age + victim_sex + victim_race,
+      data = .x,
+      family = binomial()
+      ))
+    )
+
+# Tidying city models
+city_models <- city_models %>%
+  mutate(
+    results = map(
+      model,
+      ~ broom::tidy(
+        .x,
+        conf.int = TRUE,
+        exponentiate = TRUE
+      )
+    )
+  )
+
+# Unnesting and selecting results for plotting
+city_results <- city_models %>%
+  select(city_state, results) %>%
+  unnest(results) %>%
+  filter(term == "victim_sexMale") %>%
+  select(
+    city_state,
+    estimate,
+    conf.low,
+    conf.high,
+    p.value
+  ) %>%
+  arrange(estimate)
+
+glimpse(city_results)
+
+# Plot: ORs and CIs by city
+ggplot(
+  city_results,
+  aes(
+    x = reorder(city_state, estimate),
+    y = estimate
+  )
+) +
+  geom_errorbar(
+    aes(ymin = conf.low, ymax = conf.high),
+    width = 0.2,
+    color = "palevioletred") +
+  geom_hline(
+    yintercept = 1,
+    linetype = "dashed",
+    color = "gray60"
+  ) +
+  geom_point(size = 2, color = "red4") +
+  coord_flip() +
+  scale_y_log10() +
+  labs(
+    title = "Adjusted Odds of Solving Male vs. Female Homicides by City",
+    x = "City",
+    y = "Odds Ratio (Male vs. Female Victims)"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_text(size = 6)
+    )
+
+```
+
+The plot shows that the odds ratios for solving homicides of male versus female victims vary across cities. In most cities, the odds ratios are below 1, suggesting that homicides of male victims have lower odds of being solved compared with female victims, adjusting for victim age and race. A few cities have odds ratios above 1, suggesting higher odds of solving male-victim homicides. That being said, the confidence intervals for most cities include 1, so it is not clear if there is a true difference in odds of solving between male- and female-victim homicides in those cities.
+
+### Problem 2
+#### Title
+```{r}
+data("weather_df")
+
+
+```

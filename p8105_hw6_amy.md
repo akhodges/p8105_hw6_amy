@@ -237,8 +237,147 @@ in those cities.
 
 ### Problem 2
 
-#### Title
+#### R-Squared and Coefficient Ratio
 
 ``` r
+# Importing data and removing missing values
 data("weather_df")
+
+weather_clean <- weather_df %>%
+  drop_na(tmax, tmin, prcp)
+
+# Fitting regression
+weather_model <- lm(tmax ~ tmin + prcp, data = weather_clean)
+
+broom::glance(weather_model)
 ```
+
+    ## # A tibble: 1 × 12
+    ##   r.squared adj.r.squared sigma statistic p.value    df logLik    AIC    BIC
+    ##       <dbl>         <dbl> <dbl>     <dbl>   <dbl> <dbl>  <dbl>  <dbl>  <dbl>
+    ## 1     0.941         0.941  2.73    17245.       0     2 -5259. 10526. 10549.
+    ## # ℹ 3 more variables: deviance <dbl>, df.residual <int>, nobs <int>
+
+``` r
+broom::tidy(weather_model)
+```
+
+    ## # A tibble: 3 × 5
+    ##   term        estimate std.error statistic  p.value
+    ##   <chr>          <dbl>     <dbl>     <dbl>    <dbl>
+    ## 1 (Intercept)  7.78     0.0854       91.0  0       
+    ## 2 tmin         1.02     0.00558     182.   0       
+    ## 3 prcp        -0.00558  0.000593     -9.41 1.21e-20
+
+``` r
+# Bootstrap function
+bootstrap_function <- function(data) {
+
+  bootstrap_sample <- data %>%
+    slice_sample(n = nrow(data), replace = TRUE)
+
+  bootstrap_model <- lm(tmax ~ tmin + prcp, data = bootstrap_sample)
+
+  r_squared <- broom::glance(bootstrap_model) %>%
+    pull(r.squared)
+
+  coefficients <- broom::tidy(bootstrap_model)
+
+  beta_1 <- coefficients %>%
+    filter(term == "tmin") %>%
+    pull(estimate)
+
+  beta_2 <- coefficients %>%
+    filter(term == "prcp") %>%
+    pull(estimate)
+
+  beta_ratio <- beta_1 / beta_2
+
+  tibble(
+    r_squared = r_squared,
+    beta_ratio = beta_ratio
+  )
+}
+
+# Running 5000 bootstrap samples
+bootstrap_results <- map_dfr(
+  1:5000,
+  ~ bootstrap_function(weather_clean)
+)
+
+bootstrap_results
+```
+
+    ## # A tibble: 5,000 × 2
+    ##    r_squared beta_ratio
+    ##        <dbl>      <dbl>
+    ##  1     0.941      -205.
+    ##  2     0.937      -229.
+    ##  3     0.945      -164.
+    ##  4     0.942      -167.
+    ##  5     0.943      -178.
+    ##  6     0.942      -159.
+    ##  7     0.939      -176.
+    ##  8     0.939      -227.
+    ##  9     0.938      -162.
+    ## 10     0.935      -201.
+    ## # ℹ 4,990 more rows
+
+``` r
+# Plotting bootstrap distributions
+ggplot(bootstrap_results, aes(x = r_squared)) +
+  geom_histogram(bins = 40, fill = "skyblue", color = "white") +
+  labs(
+    title = "Bootstrap Distribution of R-squared",
+    x = "R-squared",
+    y = "Count"
+  ) +
+  theme_minimal()
+```
+
+![](p8105_hw6_amy_files/figure-gfm/unnamed-chunk-4-1.png)<!-- -->
+
+The distribution of the 5,000 bootstrap estimates of R-squared is
+reasonably symmetric and bell-shaped, with most estimates clustering
+around 0.94. The distribution is also relatively narrow, so the
+estimated R-squared seems to be fairly consistent across bootstrap
+samples. The model explains roughly 94% of the variation in maximum
+temperature using minimum temperature and precipitation.
+
+``` r
+# Plot: Distribution of the coefficient ratio
+ggplot(bootstrap_results, aes(x = beta_ratio)) +
+  geom_histogram(bins = 40, fill = "skyblue", color = "white") +
+  labs(
+    title = "Bootstrap Distribution of Beta 1 / Beta 2",
+    x = "Beta 1 / Beta 2",
+    y = "Count"
+  ) +
+  theme_minimal()
+```
+
+![](p8105_hw6_amy_files/figure-gfm/unnamed-chunk-5-1.png)<!-- -->
+
+``` r
+# Calculating CIs
+bootstrap_results %>%
+  summarise(
+    r_squared_lower = quantile(r_squared, 0.025),
+    r_squared_upper = quantile(r_squared, 0.975),
+    beta_ratio_lower = quantile(beta_ratio, 0.025),
+    beta_ratio_upper = quantile(beta_ratio, 0.975)
+  )
+```
+
+    ## # A tibble: 1 × 4
+    ##   r_squared_lower r_squared_upper beta_ratio_lower beta_ratio_upper
+    ##             <dbl>           <dbl>            <dbl>            <dbl>
+    ## 1           0.934           0.947            -275.            -125.
+
+The distribution of the coefficient ratio is clustered around -175 with
+a left-skew. This implies more variability in the coefficient ratio
+across bootstrap samples compared to R-squared.
+
+Overall, the bootstrap distributions suggest that R-squared is
+relatively stable across samples, while the ratio of the two regression
+coefficients is more variable and less evenly distributed.

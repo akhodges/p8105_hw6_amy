@@ -10,6 +10,7 @@ output: github_document
 knitr::opts_chunk$set(echo = TRUE)
 library(tidyverse)
 library(p8105.datasets)
+library(broom)
 
 set.seed(1)
 
@@ -171,9 +172,96 @@ ggplot(
 The plot shows that the odds ratios for solving homicides of male versus female victims vary across cities. In most cities, the odds ratios are below 1, suggesting that homicides of male victims have lower odds of being solved compared with female victims, adjusting for victim age and race. A few cities have odds ratios above 1, suggesting higher odds of solving male-victim homicides. That being said, the confidence intervals for most cities include 1, so it is not clear if there is a true difference in odds of solving between male- and female-victim homicides in those cities.
 
 ### Problem 2
-#### Title
+#### R-Squared and Coefficient Ratio
 ```{r}
+
+# Importing data and removing missing values
 data("weather_df")
 
+weather_clean <- weather_df %>%
+  drop_na(tmax, tmin, prcp)
+
+# Fitting regression
+weather_model <- lm(tmax ~ tmin + prcp, data = weather_clean)
+
+broom::glance(weather_model)
+broom::tidy(weather_model)
+
+# Bootstrap function
+bootstrap_function <- function(data) {
+
+  bootstrap_sample <- data %>%
+    slice_sample(n = nrow(data), replace = TRUE)
+
+  bootstrap_model <- lm(tmax ~ tmin + prcp, data = bootstrap_sample)
+
+  r_squared <- broom::glance(bootstrap_model) %>%
+    pull(r.squared)
+
+  coefficients <- broom::tidy(bootstrap_model)
+
+  beta_1 <- coefficients %>%
+    filter(term == "tmin") %>%
+    pull(estimate)
+
+  beta_2 <- coefficients %>%
+    filter(term == "prcp") %>%
+    pull(estimate)
+
+  beta_ratio <- beta_1 / beta_2
+
+  tibble(
+    r_squared = r_squared,
+    beta_ratio = beta_ratio
+  )
+}
+
+# Running 5000 bootstrap samples
+bootstrap_results <- map_dfr(
+  1:5000,
+  ~ bootstrap_function(weather_clean)
+)
+
+bootstrap_results
+
+# Plotting bootstrap distributions
+ggplot(bootstrap_results, aes(x = r_squared)) +
+  geom_histogram(bins = 40, fill = "skyblue", color = "white") +
+  labs(
+    title = "Bootstrap Distribution of R-squared",
+    x = "R-squared",
+    y = "Count"
+  ) +
+  theme_minimal()
 
 ```
+
+The distribution of the 5,000 bootstrap estimates of R-squared is reasonably symmetric and bell-shaped, with most estimates clustering around 0.94. The distribution is also relatively narrow, so the estimated R-squared seems to be fairly consistent across bootstrap samples. The model explains roughly 94% of the variation in maximum temperature using minimum temperature and precipitation.
+
+```{r}
+
+# Plot: Distribution of the coefficient ratio
+ggplot(bootstrap_results, aes(x = beta_ratio)) +
+  geom_histogram(bins = 40, fill = "skyblue", color = "white") +
+  labs(
+    title = "Bootstrap Distribution of Beta 1 / Beta 2",
+    x = "Beta 1 / Beta 2",
+    y = "Count"
+  ) +
+  theme_minimal()
+
+# Calculating CIs
+bootstrap_results %>%
+  summarise(
+    r_squared_lower = quantile(r_squared, 0.025),
+    r_squared_upper = quantile(r_squared, 0.975),
+    beta_ratio_lower = quantile(beta_ratio, 0.025),
+    beta_ratio_upper = quantile(beta_ratio, 0.975)
+  )
+
+```
+
+The distribution of the coefficient ratio is clustered around -175 with a left-skew. This implies more variability in the coefficient ratio across bootstrap samples compared to R-squared.
+
+Overall, the bootstrap distributions suggest that R-squared is relatively stable across samples, while the ratio of the two regression coefficients is more variable and less evenly distributed.
+

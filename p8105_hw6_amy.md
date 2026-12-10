@@ -3,9 +3,9 @@ Data Science: Homework 6
 Amy Hodges
 ~ November 30th, 2026
 
-### Problem 1
+### Problem 1: Homicides in U.S. Cities
 
-#### Data Cleaning
+#### Data Cleaning & Overview
 
 ``` r
 # Importing data
@@ -18,6 +18,7 @@ homicide_clean <- homicide_data %>%
     city_state = paste(city, state, sep = ", "),
     city = as.factor(city),
     state = as.factor(state),
+    disposition = as.factor(disposition),
     resolved = disposition == "Closed by arrest",
     victim_age = as.numeric(victim_age),
     victim_sex = as.factor(victim_sex),
@@ -29,8 +30,7 @@ homicide_clean <- homicide_data %>%
     reported_year = lubridate::year(reported_date),
     reported_month = lubridate::month(reported_date),
     reported_day = lubridate::day(reported_date),
-    reported_day = as.numeric(reported_day),
-    disposition = as.factor(disposition)
+    reported_day = as.numeric(reported_day)
   ) %>%
   filter(
     !city_state %in% c(
@@ -41,16 +41,7 @@ homicide_clean <- homicide_data %>%
     ),
     victim_race %in% c("White", "Black")
   )
-```
 
-    ## Warning: There were 2 warnings in `mutate()`.
-    ## The first warning was:
-    ## ℹ In argument: `victim_age = as.numeric(victim_age)`.
-    ## Caused by warning:
-    ## ! NAs introduced by coercion
-    ## ℹ Run `dplyr::last_dplyr_warnings()` to see the 1 remaining warning.
-
-``` r
 # Checking data
 glimpse(homicide_clean)
 ```
@@ -81,7 +72,7 @@ observation in this dataset represents a single homicide, including
 information about both the homicide (location, date reported, and
 investigation status) and victim (name, age, sex, and race).
 
-#### Baltimore: Solving Male vs. Female Homicides
+#### Baltimore: Odds of Solving Male vs. Female Homicides
 
 ``` r
 # Filtering for Baltimore
@@ -123,7 +114,7 @@ extremely small, suggesting a statistically significant association. In
 other words, homicides with male victims had approximately 57% lower
 odds of being solved than those with female victims in Baltimore.
 
-#### All Cities: Solving Male vs. Female Homicides
+#### All Cities: Odds of Solving Male vs. Female Homicides
 
 ``` r
 # Creating nested dataset
@@ -153,19 +144,8 @@ city_models <- city_models %>%
       )
     )
   )
-```
 
-    ## Warning: There were 43 warnings in `mutate()`.
-    ## The first warning was:
-    ## ℹ In argument: `results = map(model, ~broom::tidy(.x, conf.int = TRUE,
-    ##   exponentiate = TRUE))`.
-    ## ℹ In group 1: `city_state = "Albuquerque, NM"`.
-    ## Caused by warning:
-    ## ! glm.fit: fitted probabilities numerically 0 or 1 occurred
-    ## ℹ Run `dplyr::last_dplyr_warnings()` to see the 42 remaining warnings.
-
-``` r
-# Unnesting and selecting results for plotting
+# Unnesting and filtering results for plot
 city_results <- city_models %>%
   select(city_state, results) %>%
   unnest(results) %>%
@@ -225,8 +205,8 @@ ggplot(
 
 ![](p8105_hw6_amy_files/figure-gfm/unnamed-chunk-3-1.png)<!-- -->
 
-The plot shows that the odds ratios for solving homicides of male versus
-female victims vary across cities. In most cities, the odds ratios are
+The plot shows that the odds ratio for solving homicides of male versus
+female victims varies across cities. In most cities, the odds ratio is
 below 1, suggesting that homicides of male victims have lower odds of
 being solved compared with female victims, adjusting for victim age and
 race. A few cities have odds ratios above 1, suggesting higher odds of
@@ -235,9 +215,9 @@ for most cities include 1, so it is not clear if there is a true
 difference in odds of solving between male- and female-victim homicides
 in those cities.
 
-### Problem 2
+### Problem 2: Central Park Weather
 
-#### R-Squared and Coefficient Ratio
+#### Data Cleaning & Overview
 
 ``` r
 # Importing data and removing missing values
@@ -246,6 +226,27 @@ data("weather_df")
 weather_clean <- weather_df %>%
   drop_na(tmax, tmin, prcp)
 
+glimpse(weather_clean)
+```
+
+    ## Rows: 2,171
+    ## Columns: 6
+    ## $ name <chr> "CentralPark_NY", "CentralPark_NY", "CentralPark_NY", "CentralPar…
+    ## $ id   <chr> "USW00094728", "USW00094728", "USW00094728", "USW00094728", "USW0…
+    ## $ date <date> 2021-01-01, 2021-01-02, 2021-01-03, 2021-01-04, 2021-01-05, 2021…
+    ## $ prcp <dbl> 157, 13, 56, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 97, 198, 0, 0, 0, 5…
+    ## $ tmax <dbl> 4.4, 10.6, 3.3, 6.1, 5.6, 5.0, 5.0, 2.8, 2.8, 5.0, 2.8, 6.7, 6.1,…
+    ## $ tmin <dbl> 0.6, 2.2, 1.1, 1.7, 2.2, 1.1, -1.0, -2.7, -4.3, -1.6, -2.1, 0.6, …
+
+This dataset provides information about weather in Central Park,
+featuring a total of 2171 observations across 6 variables, including
+date, maximum temperature, minimum temperature, and precipitation. Each
+observation in this dataset represents weather data on a single calendar
+date.
+
+#### Predicting Tmax using Tmin and Precipitation: R-Squared Bootstrapping
+
+``` r
 # Fitting regression
 weather_model <- lm(tmax ~ tmin + prcp, data = weather_clean)
 
@@ -326,16 +327,16 @@ bootstrap_results
 ``` r
 # Plotting bootstrap distributions
 ggplot(bootstrap_results, aes(x = r_squared)) +
-  geom_histogram(bins = 40, fill = "skyblue", color = "white") +
+  geom_histogram(bins = 40, fill = "palegreen3", color = "white") +
   labs(
-    title = "Bootstrap Distribution of R-squared",
-    x = "R-squared",
+    title = "Bootstrap Distribution of R-Squared",
+    x = "R-Squared",
     y = "Count"
   ) +
   theme_minimal()
 ```
 
-![](p8105_hw6_amy_files/figure-gfm/unnamed-chunk-4-1.png)<!-- -->
+![](p8105_hw6_amy_files/figure-gfm/unnamed-chunk-5-1.png)<!-- -->
 
 The distribution of the 5,000 bootstrap estimates of R-squared is
 reasonably symmetric and bell-shaped, with most estimates clustering
@@ -344,19 +345,21 @@ estimated R-squared seems to be fairly consistent across bootstrap
 samples. The model explains roughly 94% of the variation in maximum
 temperature using minimum temperature and precipitation.
 
+#### Predicting Tmax using Tmin and Precipitation: Regression Coefficient Ratio Bootstrapping
+
 ``` r
-# Plot: Distribution of the coefficient ratio
+# Plot: Distribution of the regression coefficient ratio
 ggplot(bootstrap_results, aes(x = beta_ratio)) +
-  geom_histogram(bins = 40, fill = "skyblue", color = "white") +
+  geom_histogram(bins = 40, fill = "seagreen", color = "white") +
   labs(
-    title = "Bootstrap Distribution of Beta 1 / Beta 2",
+    title = "Bootstrap Distribution of Regression Coefficient Ratio",
     x = "Beta 1 / Beta 2",
     y = "Count"
   ) +
   theme_minimal()
 ```
 
-![](p8105_hw6_amy_files/figure-gfm/unnamed-chunk-5-1.png)<!-- -->
+![](p8105_hw6_amy_files/figure-gfm/unnamed-chunk-6-1.png)<!-- -->
 
 ``` r
 # Calculating CIs
@@ -375,9 +378,268 @@ bootstrap_results %>%
     ## 1           0.934           0.947            -275.            -125.
 
 The distribution of the coefficient ratio is clustered around -175 with
-a left-skew. This implies more variability in the coefficient ratio
-across bootstrap samples compared to R-squared.
+a left skew. This suggests more variability in the coefficient ratio
+across bootstrap samples compared to R-squared. This implies that the
+effects of minimum temperature and precipitation on maximum temperature
+are less dependable than the model’s overall explanatory ability.
 
-Overall, the bootstrap distributions suggest that R-squared is
-relatively stable across samples, while the ratio of the two regression
-coefficients is more variable and less evenly distributed.
+### Problem 3: Birthweight Regression Models
+
+#### Data Cleaning & Overview
+
+``` r
+# Importing the data
+birthweight_raw <- read_csv("data/birthweight.csv")
+
+# Cleaning variable names and changing variable types
+birthweight_clean <- birthweight_raw %>%
+  rename(
+    baby_sex = babysex,
+    head_circumference = bhead,
+    birth_length = blength,
+    birthweight = bwt,
+    delivery_weight = delwt,
+    family_income = fincome,
+    father_race = frace,
+    gestational_age = gaweeks,
+    malformation = malform,
+    maternal_menarche_age = menarche,
+    maternal_height = mheight,
+    maternal_age = momage,
+    mother_race = mrace,
+    parity = parity,
+    previous_low_birthweight = pnumlbw,
+    previous_small_for_gestational_age = pnumsga,
+    pre_pregnancy_bmi = ppbmi,
+    pre_pregnancy_weight = ppwt,
+    maternal_smoking = smoken,
+    maternal_weight_gain = wtgain
+    ) %>%
+  mutate(
+    baby_sex = factor(
+      baby_sex,
+      levels = c(1, 2),
+      labels = c("Male", "Female")
+      ),
+    malformation = factor(
+      malformation,
+      levels = c(0, 1),
+      labels = c("Absent", "Present")
+      ),
+    father_race = factor(father_race),
+    mother_race = factor(mother_race)
+    )
+
+# Checking cleaned data
+glimpse(birthweight_clean)
+```
+
+    ## Rows: 4,342
+    ## Columns: 20
+    ## $ baby_sex                           <fct> Female, Male, Female, Male, Female,…
+    ## $ head_circumference                 <dbl> 34, 34, 36, 34, 34, 33, 33, 33, 36,…
+    ## $ birth_length                       <dbl> 51, 48, 50, 52, 52, 52, 46, 49, 52,…
+    ## $ birthweight                        <dbl> 3629, 3062, 3345, 3062, 3374, 3374,…
+    ## $ delivery_weight                    <dbl> 177, 156, 148, 157, 156, 129, 126, …
+    ## $ family_income                      <dbl> 35, 65, 85, 55, 5, 55, 96, 5, 85, 7…
+    ## $ father_race                        <fct> 1, 2, 1, 1, 1, 1, 2, 1, 1, 2, 1, 1,…
+    ## $ gestational_age                    <dbl> 39.9, 25.9, 39.9, 40.0, 41.6, 40.7,…
+    ## $ malformation                       <fct> Absent, Absent, Absent, Absent, Abs…
+    ## $ maternal_menarche_age              <dbl> 13, 14, 12, 14, 13, 12, 14, 12, 11,…
+    ## $ maternal_height                    <dbl> 63, 65, 64, 64, 66, 66, 72, 62, 61,…
+    ## $ maternal_age                       <dbl> 36, 25, 29, 18, 20, 23, 29, 19, 13,…
+    ## $ mother_race                        <fct> 1, 2, 1, 1, 1, 1, 2, 1, 1, 2, 1, 1,…
+    ## $ parity                             <dbl> 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,…
+    ## $ previous_low_birthweight           <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,…
+    ## $ previous_small_for_gestational_age <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,…
+    ## $ pre_pregnancy_bmi                  <dbl> 26.27184, 21.34485, 23.56517, 21.84…
+    ## $ pre_pregnancy_weight               <dbl> 148, 128, 137, 127, 130, 115, 105, …
+    ## $ maternal_smoking                   <dbl> 0.000, 0.000, 1.000, 10.000, 1.000,…
+    ## $ maternal_weight_gain               <dbl> 29, 28, 11, 30, 26, 14, 21, 21, 41,…
+
+``` r
+# Checking for missing data
+birthweight_clean %>%
+  summarise(
+    across(everything(), ~ sum(is.na(.)))
+  )
+```
+
+    ## # A tibble: 1 × 20
+    ##   baby_sex head_circumference birth_length birthweight delivery_weight
+    ##      <int>              <int>        <int>       <int>           <int>
+    ## 1        0                  0            0           0               0
+    ## # ℹ 15 more variables: family_income <int>, father_race <int>,
+    ## #   gestational_age <int>, malformation <int>, maternal_menarche_age <int>,
+    ## #   maternal_height <int>, maternal_age <int>, mother_race <int>, parity <int>,
+    ## #   previous_low_birthweight <int>, previous_small_for_gestational_age <int>,
+    ## #   pre_pregnancy_bmi <int>, pre_pregnancy_weight <int>,
+    ## #   maternal_smoking <int>, maternal_weight_gain <int>
+
+This dataset contains information on birthweight and maternal and infant
+characteristics, including a total of 4342 observations across 20
+variables. Each observation represents a single child and includes
+information about the child (sex, head circumference, length, and
+birthweight), pregnancy (gestational age, malformations, and maternal
+smoking), and mother (age, race, height, weight, BMI, income, and
+previous birth history). The dataset contains no missing values.
+
+#### Proposed Regression Model for Predicting Birthweight
+
+``` r
+# Proposed regression model
+birthweight_model <- lm(
+  birthweight ~ head_circumference + birth_length + baby_sex + gestational_age +
+    maternal_smoking + maternal_weight_gain + pre_pregnancy_bmi + maternal_age + parity + mother_race,
+  data = birthweight_clean
+)
+
+# Checking model output
+broom::tidy(birthweight_model)
+```
+
+    ## # A tibble: 13 × 5
+    ##    term                 estimate std.error statistic   p.value
+    ##    <chr>                   <dbl>     <dbl>     <dbl>     <dbl>
+    ##  1 (Intercept)          -5782.     103.       -56.3  0        
+    ##  2 head_circumference     132.       3.47      38.1  6.07e-274
+    ##  3 birth_length            76.5      2.02      37.9  7.10e-272
+    ##  4 baby_sexFemale          31.4      8.51       3.70 2.22e-  4
+    ##  5 gestational_age         11.3      1.47       7.70 1.71e- 14
+    ##  6 maternal_smoking        -4.62     0.588     -7.85 5.22e- 15
+    ##  7 maternal_weight_gain     4.13     0.396     10.4  4.07e- 25
+    ##  8 pre_pregnancy_bmi        6.86     1.34       5.11 3.40e-  7
+    ##  9 maternal_age             1.80     1.17       1.54 1.24e-  1
+    ## 10 parity                  87.1     40.7        2.14 3.23e-  2
+    ## 11 mother_race2          -143.       9.80     -14.6  5.14e- 47
+    ## 12 mother_race3          -104.      42.8       -2.43 1.52e-  2
+    ## 13 mother_race4          -135.      18.9       -7.15 1.03e- 12
+
+``` r
+broom::glance(birthweight_model)
+```
+
+    ## # A tibble: 1 × 12
+    ##   r.squared adj.r.squared sigma statistic p.value    df  logLik    AIC    BIC
+    ##       <dbl>         <dbl> <dbl>     <dbl>   <dbl> <dbl>   <dbl>  <dbl>  <dbl>
+    ## 1     0.714         0.713  274.      902.       0    12 -30529. 61086. 61176.
+    ## # ℹ 3 more variables: deviance <dbl>, df.residual <int>, nobs <int>
+
+For the proposed regression model, I chose factors that have been shown
+in the literature to be associated with infant birthweight. My proposed
+model included infant head circumference, length, and sex, as well as
+gestational age, maternal smoking, weight gain during pregnancy,
+pre-pregnancy BMI, maternal age, parity, and maternal race. I used a
+multiple linear regression model to look at the relationships between
+these factors and birthweight while accounting for the other variables
+in the model.
+
+``` r
+# Predictions and residuals
+birthweight_residuals <- birthweight_clean %>%
+  add_predictions(birthweight_model) %>%
+  add_residuals(birthweight_model)
+
+# Plot: Residuals vs. fitted values
+ggplot(birthweight_residuals, aes(x = pred, y = resid)) +
+  geom_point(alpha = 0.4, color = "skyblue") +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "skyblue4") +
+  labs(
+    title = "Residuals vs. Fitted Values",
+    x = "Fitted Values",
+    y = "Residuals"
+  ) +
+  theme_minimal()
+```
+
+![](p8105_hw6_amy_files/figure-gfm/unnamed-chunk-9-1.png)<!-- -->
+
+The residuals vs. fitted values plot shows that most residuals are
+clustered around zero, suggesting that the model generally predicts
+birthweight reasonably well. The spread of residuals is not completely
+uniform, but there is not any strong curved pattern seen. Several
+observations have larger residuals, suggesting that the model does not
+predict birthweight equally well for every observation. Overall, the
+plot implies a reasonably appropriate model for predicting birthweight
+outcomes.
+
+#### Cross-Validation and RMSE
+
+``` r
+# Cross validation samples
+cv_df <- crossv_mc(birthweight_clean, 100) %>%
+  mutate(
+    train = map(train, as_tibble),
+    test = map(test, as_tibble)
+  )
+
+# Fitting all three models to training sample
+cv_df <- cv_df %>%
+  mutate(
+    model_proposed = map(
+      train,
+      ~ lm(
+        birthweight ~ head_circumference + birth_length + baby_sex + gestational_age +
+          maternal_smoking + maternal_weight_gain + pre_pregnancy_bmi + maternal_age + parity + mother_race,
+        data = .x
+      )
+    ),
+
+    model_length_ga = map(
+      train,
+      ~ lm(birthweight ~ birth_length + gestational_age, data = .x)
+    ),
+
+    model_interactions = map(
+      train,
+      ~ lm(birthweight ~ head_circumference * birth_length * baby_sex, data = .x)
+    )
+  )
+
+# Calculating root mean square error
+ cv_df <- cv_df %>%
+  mutate(
+    rmse_proposed = map2_dbl(
+      model_proposed, test, rmse
+    ),
+
+    rmse_length_ga = map2_dbl(
+      model_length_ga, test, rmse
+    ),
+
+    rmse_interactions = map2_dbl(
+      model_interactions, test, rmse
+    )
+  )
+
+# Comparing three models
+ cv_results <- cv_df %>%
+  summarise(
+    proposed = mean(rmse_proposed),
+    length_ga = mean(rmse_length_ga),
+    interactions = mean(rmse_interactions)
+  ) %>%
+  pivot_longer(
+    everything(),
+    names_to = "model",
+    values_to = "mean_rmse"
+  )
+
+cv_results
+```
+
+    ## # A tibble: 3 × 2
+    ##   model        mean_rmse
+    ##   <chr>            <dbl>
+    ## 1 proposed          274.
+    ## 2 length_ga         333.
+    ## 3 interactions      289.
+
+Based on the results of the cross-validation, my proposed regression
+model seems to have the best predictive value, with an average root mean
+square error (RMSE) of 274.54 grams. The model using length and
+gestational age had the highest RMSE (331.69 grams), while the model
+using head circumference, length, sex, and their interaction had an RMSE
+of 288.02 grams. These results suggest that including additional
+maternal and pregnancy-related predictors improve the model’s ability to
+predict infant birthweight.

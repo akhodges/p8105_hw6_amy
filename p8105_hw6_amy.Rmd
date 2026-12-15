@@ -5,6 +5,21 @@ date: "~ November 30th, 2026"
 output: github_document
 ---
 
+### Grade
+Problem 0: 20/20
+Problem 1: No points assigned
+Problem 2: 40/40
+Problem 3: 35/40
+Total: 95/100
+Comments:
+Problem 1: Another very real-to-life question. This is something I would do for a publication.
+I made a couple of notes about data cleaning and warnings you receive when running the code, please see the Problem 1 Data Cleaning code chunk. When this occurs, it's good practice to make a note of it in your code, explaining why you think it is okay or what is happening.
+Your odds ratio interpretation is dead on and could be used in my Intro to Epi class as an example.
+Problem 2: I couldn't run this data because my R version won't let me add the package, but the code looked good.
+Problem 3: I would also add labels for the race factors for both mother and father, so that you don't have to constantly look them up. As part of your cleaning process, I would also add a unique identifier for each birth, as there is no such variable.
+Glimpse did not show the coefficients for the result of the model. I would use a different function to look at the model results, such as also calling the model name in the Console (although glimpse did show you all the non-coefficient statistics). I agree with your interpretation of the model resids vs fits plot. Nice job on the model fitting!
+
+
 ```{r setup, warning = FALSE, include = FALSE}
 
 knitr::opts_chunk$set(
@@ -31,6 +46,7 @@ set.seed(1)
 homicide_data <- read.csv("data/homicide_data.csv")
 
 # Cleaning data
+# Two warnings are indicated, one about victim_age and one about dates not parsing
 homicide_clean <- homicide_data %>%
   mutate(
     uid = as.factor(uid),
@@ -39,12 +55,12 @@ homicide_clean <- homicide_data %>%
     state = as.factor(state),
     disposition = as.factor(disposition),
     resolved = disposition == "Closed by arrest",
-    victim_age = as.numeric(victim_age),
+    victim_age = as.numeric(victim_age),  # note that this blindly assigns people with "Unknown" as NA, should double check
     victim_sex = as.factor(victim_sex),
     victim_race = as.factor(victim_race),
     victim_last = str_to_title(victim_last),
     victim_first = str_to_title(victim_first),
-    reported_date = as.character(reported_date),
+    reported_date = as.character(reported_date), # 2 dates did not parse, after visual check, they have entry errors
     reported_date = lubridate::ymd(reported_date),
     reported_year = lubridate::year(reported_date),
     reported_month = lubridate::month(reported_date),
@@ -117,6 +133,7 @@ city_models <- city_models %>%
     )
 
 # Tidying city models
+# I'm getting a warning here about fitted probabilities being 0 or 1. This suggests you should inspect the results to see what happened, and if you still think the model fit correctly.
 city_models <- city_models %>%
   mutate(
     results = map(
